@@ -1,28 +1,56 @@
-# Text-Generation-using-Bidirectional-LSTM-and-Doc2Vec-models
-Text Generation using **Bidirectional LSTM** and **Doc2Vec** models
+# Text generation with bidirectional LSTMs and Doc2Vec
 
-This repository contains jupyter notebooks and data, regarding [this article published on Medium](https://medium.com/@david.campion/text-generation-using-bidirectional-lstm-and-doc2vec-models-1-3-8979eb65cb3a).
+In 2018, I trained two neural networks on the [52 chapters](data/Artistes_et_Phalanges-David_Campion) of my French novel *Artistes et Phalanges*. One wrote possible continuations, word by word. The other tried to pick the next sentence. Could a second network help the first one carry on a conversation?
 
-The purpose of this article is to discuss about text generation, using machine learning approaches, especially **Recurrent Neural Networks (RNN)** and **Doc2vec**.
+[Original article](https://medium.com/@david.campion/text-generation-using-bidirectional-lstm-and-doc2vec-models-1-3-8979eb65cb3a) · [2018 notebooks and README](https://github.com/campdav/Text-Generation-using-Bidirectional-LSTM-and-Doc2Vec-models/tree/v2018) · [2027 experiments and results](REVISION.md)
 
-Mainly, these approaches are using standard RNN such as LSTM (Long Short-Term Memory), and the are pretty fun to be experimented.
+## Nine years later
 
-However, generated texts have a taste of unachievement. Generated sentences seem to be quite right, with correct grammar and syntax, as if the neural network was understanding correctly the structure of a sentence. But the whole new text does not have a great sense. And sometimes, has complete nonsense.
+When I came back to the code, I found that I had mistaken cosine distance for similarity. My selector picked the vector **farthest** from the network’s prediction. I changed it to pick the closest. I also found that I was sending Doc2Vec the word generator’s rolling window. It now receives the full candidate sentence.
 
-This result could come from the approach itself, using only LSTM to generate text, word by word.
+I retrained both networks and went back to a scene in the novel. Mara thinks she saw a shadow. Nolan turns pale. She tells him she was probably mistaken. I read the proposed replies before looking at the scores and chose this one.
 
-In these notebooks, I will try to investigate a new way to generate sentences in a text generator solution.
-It does not mean that I will use something completely different from LTSM : I am not. I will use LTSM networks to generate sequences of words. However I will try to go further than a classic LSTM neural network and I will use an additional neural network (LSTM again), to select the best sentences in the text generation.
+> — Je ne sais pas…
+>
+> *I don’t know…*
 
-It will described :
-- how to train a neural network to generate sentences (i.e. sequences of words), based on existing novels. I will use a bidirectional LSTM Architecture to perform that.
-- how to train a doc2vec model to vectorize sentences,
-- how to train a neural network to select the best next sentence for a given paragraph (i.e. a sequence of sentences). I will also use a bidirectional LSTM architecture, in addition with a Doc2Vec model trained on the same target novels.
+The second network chose it too. Then I let the two networks write five sentences in a separate run. I read *je ne sais pas* five times in the last four.
 
-## Content
-This repo contains:
-- a **data** folder, with input files
-- three **notebooks**:
-  - 1 generate sentence: train a bidirectional LSTM to generate sentences, word by word.
-  - 2 select sentence: train a Doc2Vec model and a bidirectional LTSM to vectorize sentences
-  - 3 generate paragraph: combine all models to generate text
+I went back to the moment before the first repetition and drew seven fresh candidates at the same temperature (0.201). **All seven contained those four words.** At 0.34, four still did. [Section 42](REVISION.md#42-what-happens-after-the-first-reply) shows all fourteen candidates.
+
+## Can the network recognize the line I wrote?
+
+I paired passages from a set of 1,226 validation examples, excluding pairs that overlapped or had identical endings. Given the previous 15 sentences, could the predictor distinguish the actual next sentence from one that followed another passage?
+
+| Predictor | All eligible pairs | Endings 16–30 sentences apart |
+| --- | ---: | ---: |
+| Mean of the 15 sentence vectors | **63.06%** | 55.85% |
+| Bidirectional LSTM at epoch 12 | 62.73% | **58.10%** |
+
+The mean did slightly better overall. The network gained 2.25 percentage points over the mean on nearby endings. I used that same nearby score to choose the checkpoint, and Doc2Vec had seen the whole novel. These validation scores describe one run.
+
+In this test, the sentence I wrote was always one of the choices. In the dialogue, the selector could only choose among the lines the first network gave it.
+
+## Working with the notebooks
+
+I ran all three notebooks with Python 3.12 on an Apple Silicon Mac. From the repository root, create a fresh environment if needed.
+
+```sh
+python3.12 -m venv "$HOME/.venvs/revision-llm"
+source "$HOME/.venvs/revision-llm/bin/activate"
+python -m pip install --only-binary=:all: -r requirements.txt
+python -m pip check
+```
+
+With the environment active, run the [ranking](tests/test_cosine_ranking.py) and [generation](tests/test_generation.py) tests, then start JupyterLab. The 13 tests use controlled inputs and require no trained models.
+
+```sh
+python -B -m unittest discover -s tests -v
+python -m jupyterlab
+```
+
+1. [Generate a sentence](<1 - generate sentence.ipynb>) trains the first bidirectional LSTM to predict the next token from the previous 30 and saves the vocabulary. On my Mac, each of the first five epochs took about 35 minutes.
+2. [Select the next sentence](<2 - select next sentence.ipynb>) trains Doc2Vec and a second bidirectional LSTM to predict the next sentence vector from the preceding 15.
+3. [Generate a paragraph](<3 - generate paragraph.ipynb>) loads the saved models, generates seven candidates per step in the example, and adds the selected sentence to the context.
+
+The third notebook needs the files that the first two write to `save/`. The trained weights stay on your machine. If you have several runs, select the matching directories in the first loading cell of notebook 3.
