@@ -26,3 +26,34 @@ This repo contains:
   - 1 generate sentence: train a bidirectional LSTM to generate sentences, word by word.
   - 2 select sentence: train a Doc2Vec model and a bidirectional LTSM to vectorize sentences
   - 3 generate paragraph: combine all models to generate text
+
+
+## Working with the notebooks
+
+The notebooks follow the order of the experiment.
+
+1. [Generate a sentence](<1 - generate sentence.ipynb>) trains the word predictor.
+2. [Select the next sentence](<2 - select next sentence.ipynb>) trains Doc2Vec and the sentence predictor.
+3. [Generate a paragraph](<3 - generate paragraph.ipynb>) combines the two predictors and ranks candidate sentences.
+
+For the comparison, see [REVISION.md](REVISION.md) and the [2018 source](https://github.com/campdav/Text-Generation-using-Bidirectional-LSTM-and-Doc2Vec-models/tree/d5f751e4bd3aad02fb906ba7a26b355874b6c4af).
+
+### Run the selector tests
+
+The reference environment uses Python 3.12 on Apple Silicon. To recreate it in a new virtual environment, run the following commands at the repository root.
+
+```sh
+python3.12 -m venv "$HOME/.venvs/revision-llm"
+source "$HOME/.venvs/revision-llm/bin/activate"
+python -m pip install --only-binary=:all: -r requirements.txt
+python -m pip check
+```
+
+If the environment already exists, activate it and continue here.
+
+```sh
+python -m unittest discover -s tests -p 'test_cosine_ranking.py' -v
+python -m jupyterlab
+```
+
+The selector tests use fixed vectors and need no trained weights. The notebooks still contain historical outputs and legacy training code. Full training on the novel remains to be validated. Review the memory allocation in notebook 1 before running it on a laptop.
